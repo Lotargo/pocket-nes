@@ -1,0 +1,58 @@
+<div align="center">
+  <img src="docs/banner.jpg" alt="Pocket 16-Bit: Портативная 16-битная приставка Sega Mega Drive в браузере" width="100%" />
+</div>
+
+# Pocket 16-Bit
+
+Портативная 16-битная ретро-приставка **Sega Mega Drive / Genesis** прямо в браузере на базе **Angular 21**, **Nostalgist** и WebAssembly-ядра **Genesis Plus GX**. Работает полностью на стороне клиента и собирается в статику для **GitHub Pages**.
+
+<div align="center">
+  <img src="docs/showcase.png" alt="Интерфейс Pocket 16-Bit: главное меню, настройки управления, запуск игры и полноэкранный режим" width="100%" />
+</div>
+
+## Возможности
+
+- **10 встроенных игр** в каталоге (`public/roms/catalog.json`):
+  - *Homebrew и порты:* Fix-It Felix Jr., Old Towers, Cave Story MD, IK+ Deluxe, Mega Cheril Perils, Papi Commando Remix.
+  - *Классика:* Mortal Kombat II, Sonic the Hedgehog, Streets of Rage 2, Comix Zone.
+- **Свои ROM-файлы в браузере:** перетаскивание или загрузка `.bin`, `.md`, `.gen`, `.smd`, `.sms`, `.gg` с проверкой заголовка и хранением в `IndexedDB`.
+- **Интерактивная 3D-приставка (Blender + Three.js):** 6-кнопочный корпус (`docs/pocket-16bit.blend` -> `public/models/pocket-16bit.glb`) с живым 4:3 экраном, физическим ходом кнопок `X / Y / Z`, `A / B / C`, `START`, `MODE`, наклоном крестовины D-Pad и свободным обзором мышкой.
+- **Клавиатура и геймпады:** автоопределение геймпадов **PS4 / PS5** и **Xbox**, переключение профилей и живое переназначение клавиш клавиатуры (`localStorage`).
+- **Полноэкранный режим и CRT:** разворачивание `4:3` экрана на весь монитор (`F`) с плавающей панелью управления, сканлайнами CRT, выключением звука (`M`) и быстрыми сохранениями (`Save / Load State` в `IndexedDB`).
+
+## Управление по умолчанию
+
+| Действие | Клавиша |
+|---|---|
+| Крестовина (`UP / DOWN / LEFT / RIGHT`) | `↑` `↓` `←` `→` |
+| Кнопки `A / B / C` | `Z` / `X` / `C` |
+| Кнопки `X / Y / Z` | `A` / `S` / `D` |
+| `START` / `MODE` | `Enter` / `Right Shift` |
+| Пауза / Меню | `P` / `Esc` |
+| Полный экран | `F` |
+| Звук вкл/выкл | `M` |
+
+## Локальный запуск и сборка
+
+Требования: **Node.js** (v20+).
+
+```bash
+# Установка зависимостей
+npm install
+
+# Запуск локального dev-сервера
+npm start
+
+# Проверка линтера
+npm run lint
+
+# Сборка статики для GitHub Pages (в dist/app)
+npm run build:gh-pages
+```
+
+## Стек
+
+- **Frontend и 3D:** Angular 21, Three.js (WebGL + GLTFLoader), Tailwind CSS v4, Angular Material Icons
+- **3D-ассет:** Blender 5.2 (`docs/pocket-16bit.blend` / `public/models/pocket-16bit.glb`)
+- **Эмуляция:** `nostalgist` + `genesis_plus_gx_libretro` (WASM)
+- **Хранение:** `IndexedDB` (пользовательские ROM-ы и сейвы) + `localStorage` (раскладка клавиш)

@@ -1,0 +1,120 @@
+{
+  "version": 3,
+  "system": "Sega Mega Drive / Genesis (16-bit · 6-Button)",
+  "games": [
+    {
+      "id": "fixitfelixjr",
+      "title": "Fix-It Felix Jr.",
+      "subtitle": "Аркада · 16-bit",
+      "romPath": "roms/sega/fixitfelixjr.bin",
+      "year": 2014,
+      "author": "Airwalk Studios",
+      "genre": "Аркада",
+      "accent": "#E11D48",
+      "bundled": true,
+      "featured": true
+    },
+    {
+      "id": "oldtowers",
+      "title": "Old Towers",
+      "subtitle": "Экшен-головоломка · 16-bit",
+      "romPath": "roms/sega/oldtowers.bin",
+      "year": 2018,
+      "author": "Retrosouls",
+      "genre": "Экшен",
+      "accent": "#8B5CF6",
+      "bundled": true
+    },
+    {
+      "id": "cavestory",
+      "title": "Cave Story MD",
+      "subtitle": "Приключение · 16-bit",
+      "romPath": "roms/sega/cavestory.bin",
+      "year": 2019,
+      "author": "andwn (Mega Drive Port)",
+      "genre": "Приключение",
+      "accent": "#0EA5E9",
+      "bundled": true
+    },
+    {
+      "id": "ikplusdeluxe",
+      "title": "IK+ Deluxe",
+      "subtitle": "Файтинг · 16-bit",
+      "romPath": "roms/sega/ikplusdeluxe.bin",
+      "year": 2018,
+      "author": "Homebrew (Mega Drive)",
+      "genre": "Файтинг",
+      "accent": "#F59E0B",
+      "bundled": true,
+      "sixButton": true
+    },
+    {
+      "id": "mega-cheril-perils",
+      "title": "Mega Cheril Perils",
+      "subtitle": "Платформер · 16-bit",
+      "romPath": "roms/sega/mega-cheril-perils.bin",
+      "year": 2017,
+      "author": "Mojon Twins",
+      "genre": "Платформер",
+      "accent": "#10B981",
+      "bundled": true
+    },
+    {
+      "id": "papicommandoremix",
+      "title": "Papi Commando Remix",
+      "subtitle": "Шутер · 16-bit",
+      "romPath": "roms/sega/papicommandoremix.bin",
+      "year": 2016,
+      "author": "Studio Vetea",
+      "genre": "Шутер",
+      "accent": "#6366F1",
+      "bundled": true
+    },
+    {
+      "id": "mortal-kombat-2",
+      "title": "Mortal Kombat II",
+      "subtitle": "Файтинг · 6 кнопок · 1994",
+      "romPath": "roms/sega/mortal-kombat-2.bin",
+      "year": 1994,
+      "author": "Midway / Probe",
+      "genre": "Файтинг",
+      "accent": "#DC2626",
+      "bundled": true,
+      "sixButton": true
+    },
+    {
+      "id": "sonic",
+      "title": "Sonic the Hedgehog",
+      "subtitle": "Платформер · 1991",
+      "romPath": "roms/sega/sonic.bin",
+      "year": 1991,
+      "author": "Sonic Team / Sega",
+      "genre": "Платформер",
+      "accent": "#2563EB",
+      "bundled": true
+    },
+    {
+      "id": "streets-of-rage-2",
+      "title": "Streets of Rage 2",
+      "subtitle": "Beat 'em up · 1992",
+      "romPath": "roms/sega/streets-of-rage-2.bin",
+      "year": 1992,
+      "author": "Sega / Ancient",
+      "genre": "Экшен",
+      "accent": "#D97706",
+      "bundled": true
+    },
+    {
+      "id": "comix-zone",
+      "title": "Comix Zone",
+      "subtitle": "Экшен · 6 кнопок · 1995",
+      "romPath": "roms/sega/comix-zone.bin",
+      "year": 1995,
+      "author": "Sega Technical Institute",
+      "genre": "Экшен",
+      "accent": "#9333EA",
+      "bundled": true,
+      "sixButton": true
+    }
+  ]
+}

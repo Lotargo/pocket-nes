@@ -1,0 +1,125 @@
+<div class="relative flex min-h-dvh w-full overflow-x-hidden bg-black text-zinc-100">
+  <!-- Discreet v0-style sidebar trigger button (hidden when desktop sidebar is expanded or in fullscreen) -->
+  @if (!sidebarOpen() && !isFullscreen()) {
+    <button
+      type="button"
+      data-testid="sidebar-toggle-btn"
+      class="fixed top-4 left-4 z-40 flex h-10 items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0A0A0A] px-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#161616] hover:text-white focus-visible:outline-2 focus-visible:outline-white whitespace-nowrap"
+      aria-label="Открыть меню приставки"
+      [attr.aria-expanded]="sidebarOpen()"
+      (click)="toggleSidebar($event)"
+    >
+      <mat-icon class="!text-[18px] !h-[18px] !w-[18px]">menu</mat-icon>
+      <span class="hidden sm:inline">Меню</span>
+    </button>
+  }
+
+  <!-- Desktop Push Sidebar: collapsed by default (0px), smoothly pushes handheld console when opened -->
+  <div
+    data-testid="desktop-sidebar-wrapper"
+    class="hidden md:block shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+    [style.width.px]="sidebarOpen() ? 368 : 0"
+    [attr.aria-hidden]="!sidebarOpen()"
+  >
+    <div
+      class="h-dvh w-[368px] sticky top-0 border-r border-white/[0.08] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+      [class.-translate-x-full]="!sidebarOpen()"
+      [class.translate-x-0]="sidebarOpen()"
+    >
+      <app-cartridge-dock
+        #desktopDock
+        [cartridges]="cartridges()"
+        [activeCartridgeId]="activeCartridgeId()"
+        [uploadError]="uploadError()"
+        [keyBindings]="keyBindings()"
+        [listeningButton]="listeningButton()"
+        [connectedGamepad]="connectedGamepad()"
+        [gamepadPreference]="gamepadPreference()"
+        (launchCartridge)="launchCartridgeByIndex($event)"
+        (uploadRomFile)="onUploadRomFile($event)"
+        (removeUserRom)="onRemoveUserRom($event)"
+        (closeSidebar)="sidebarOpen.set(false)"
+        (startRebind)="onStartRebind($event)"
+        (resetKeyBindings)="onResetKeyBindings()"
+        (gamepadPreferenceChange)="gamepadPreference.set($event)"
+      />
+    </div>
+  </div>
+
+  <!-- Main Stage: Pure obsidian black canvas with ONLY the centered 3D handheld console -->
+  <main
+    data-testid="console-stage"
+    class="flex h-dvh flex-1 min-w-0 items-center justify-center overflow-hidden"
+  >
+    <div data-testid="handheld-anchor" class="h-full w-full">
+      <app-handheld-shell
+        [mode]="mode()"
+        [cartridges]="cartridges()"
+        [selectedIndex]="selectedIndex()"
+        [activeCartridge]="activeCartridge()"
+        [pendingSlotCartridge]="pendingSlotCartridge()"
+        [pressedButtons]="pressedButtons()"
+        [muted]="muted()"
+        [crtEnabled]="crtEnabled()"
+        [fullscreen]="isFullscreen()"
+        [canLoadState]="canLoadState()"
+        [errorMessage]="errorMessage()"
+        [statusToast]="statusToast()"
+        (screenHostReady)="onScreenHostReady($event)"
+        (fullscreenStageReady)="onFullscreenStageReady($event)"
+        (padDown)="onPadDown($event)"
+        (padUp)="onPadUp($event)"
+        (homePressed)="onHomePressed()"
+        (toggleMute)="toggleMute()"
+        (toggleCrt)="toggleCrt()"
+        (toggleFullscreen)="toggleFullscreen()"
+        (selectAndLaunch)="launchCartridgeByIndex($event)"
+        (launchSelected)="launchSelectedCartridge()"
+        (requestSlotRomUpload)="onRequestSlotRomUpload($event)"
+        (resumeGame)="resumeGame()"
+        (saveState)="saveState()"
+        (loadState)="loadState()"
+        (resetGame)="resetGame()"
+        (openMenu)="openMenu()"
+      />
+    </div>
+  </main>
+
+  <!-- Mobile Slide-Over Sidebar -->
+  @if (sidebarOpen()) {
+    <div
+      class="fixed inset-0 z-50 flex md:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Меню приставки Sega 16-bit"
+    >
+      <div
+        class="h-full w-[min(344px,88vw)] border-r border-white/[0.08] bg-[#0A0A0A] shadow-2xl"
+      >
+        <app-cartridge-dock
+          #mobileDock
+          [cartridges]="cartridges()"
+          [activeCartridgeId]="activeCartridgeId()"
+          [uploadError]="uploadError()"
+          [keyBindings]="keyBindings()"
+          [listeningButton]="listeningButton()"
+          [connectedGamepad]="connectedGamepad()"
+          [gamepadPreference]="gamepadPreference()"
+          (launchCartridge)="launchCartridgeByIndex($event)"
+          (uploadRomFile)="onUploadRomFile($event)"
+          (removeUserRom)="onRemoveUserRom($event)"
+          (closeSidebar)="sidebarOpen.set(false)"
+          (startRebind)="onStartRebind($event)"
+          (resetKeyBindings)="onResetKeyBindings()"
+          (gamepadPreferenceChange)="gamepadPreference.set($event)"
+        />
+      </div>
+      <button
+        type="button"
+        class="flex-1 bg-black/70"
+        aria-label="Закрыть меню"
+        (click)="sidebarOpen.set(false)"
+      ></button>
+    </div>
+  }
+</div>

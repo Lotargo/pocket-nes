@@ -1,0 +1,6 @@
+{
+  "name": "Pocket NES",
+  "description": "Статическая портативная ретро-приставка на базе JS-эмулятора NES с тактильным джойстиком и поддержкой картриджей .nes для GitHub Pages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
