@@ -661,7 +661,7 @@ export class HandheldShell implements OnDestroy {
       roomEnv.dispose();
 
       // Studio lighting echoing banner.jpg: controlled neutral key + violet & cobalt rim lights
-      const keyLight = new THREE.DirectionalLight(0xf3f4ff, 0.82);
+      const keyLight = new THREE.PointLight(0xfffcfa, 18);
       keyLight.position.set(-2.2, 2.4, 3.2);
       scene.add(keyLight);
 
@@ -677,10 +677,12 @@ export class HandheldShell implements OnDestroy {
       blueRim.position.set(-2.5, -1.2, -1.8);
       scene.add(blueRim);
 
-      const camera = new THREE.PerspectiveCamera(30, 1.6, 0.1, 20);
+      const camera = new THREE.PerspectiveCamera(15, 1.6, 1, 100);
       this.camera = camera;
 
       const pivot = new THREE.Group();
+      // Pitch around the console's local axis to keep both ends in frame at full yaw.
+      pivot.rotation.order = 'YXZ';
       scene.add(pivot);
       this.consolePivot = pivot;
 
@@ -773,6 +775,10 @@ export class HandheldShell implements OnDestroy {
         }
       }
       if (obj.name === 'ScreenSurface' && obj instanceof THREE.Mesh) {
+        // The studio artwork fills the taller glass. Fit the live 4:3 image to it
+        // by scaling the mesh so pointer hits still use the full 0..1 UV range.
+        const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+        obj.scale.y *= (size.x * SCREEN_H) / (size.y * SCREEN_W);
         const shaderMat = new THREE.ShaderMaterial({
           uniforms: {
             uMap: { value: screenTex },
@@ -842,12 +848,12 @@ export class HandheldShell implements OnDestroy {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
 
-    // Fit 2.25m wide x 1.05m tall console comfortably on both desktop & mobile portrait
+    // Include clearance for the shoulder buttons and the near edge during rotation.
     const vFovRad = THREE.MathUtils.degToRad(camera.fov);
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * camera.aspect);
-    const distForWidth = 2.42 / 2 / Math.tan(hFovRad / 2);
-    const distForHeight = 1.25 / 2 / Math.tan(vFovRad / 2);
-    camera.position.set(0, 0.03, Math.max(distForWidth, distForHeight, 2.55));
+    const distForWidth = 2.44 / 2 / Math.tan(hFovRad / 2);
+    const distForHeight = 1.32 / 2 / Math.tan(vFovRad / 2);
+    camera.position.set(0, 0.03, Math.max(distForWidth, distForHeight));
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
   }

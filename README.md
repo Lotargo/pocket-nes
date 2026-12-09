@@ -7,7 +7,7 @@
 Портативная 16-битная ретро-приставка **Sega Mega Drive / Genesis** прямо в браузере на базе **Angular 21**, **Nostalgist** и WebAssembly-ядра **Genesis Plus GX**. Работает полностью на стороне клиента и собирается в статику для **GitHub Pages**.
 
 <div align="center">
-  <img src="docs/showcase.png" alt="Интерфейс Pocket 16-Bit: главное меню, настройки управления, запуск игры и полноэкранный режим" width="100%" />
+  <img src="docs/pocket-16bit-showcase.png" alt="Главное меню Pocket 16-Bit, настройки управления, Sonic the Hedgehog на экране 3D-приставки и Green Hill Zone в полноэкранном режиме с CRT" width="100%" />
 </div>
 
 ## Возможности
@@ -53,6 +53,6 @@ npm run build:gh-pages
 ## Стек
 
 - **Frontend и 3D:** Angular 21, Three.js (WebGL + GLTFLoader), Tailwind CSS v4, Angular Material Icons
-- **3D-ассет:** Blender 5.2 (`docs/pocket-16bit.blend` / `public/models/pocket-16bit.glb`)
+- **3D-модель** · [Исходник Blender 5.2](docs/pocket-16bit.blend) · [GLB](public/models/pocket-16bit.glb) · [Рендер](docs/pocket-16bit.png)
 - **Эмуляция:** `nostalgist` + `genesis_plus_gx_libretro` (WASM)
 - **Хранение:** `IndexedDB` (пользовательские ROM-ы и сейвы) + `localStorage` (раскладка клавиш)
