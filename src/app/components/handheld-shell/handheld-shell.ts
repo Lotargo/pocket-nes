@@ -17,6 +17,11 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import type * as THREE from 'three';
 import {
+  CRT_FRAGMENT_SHADER,
+  CRT_VERTEX_SHADER,
+  FullscreenCrtGlRenderer,
+} from '../../sega/crt-shader';
+import {
   SCREEN_H,
   SCREEN_W,
   hitTestConsoleScreenUV,
@@ -208,7 +213,11 @@ const DPAD_MESH_NAMES = new Set([
 
           @if (fullscreen()) {
             @if (crtEnabled() && showCanvas()) {
-              <div class="crt-scanlines pointer-events-none absolute inset-0 z-10"></div>
+              <canvas
+                #fullscreenCrtCanvas
+                data-testid="fullscreen-crt-canvas"
+                class="pointer-events-none absolute inset-0 z-10 h-full w-full"
+              ></canvas>
             }
 
             <!-- Fullscreen Diegetic Home Menu -->
@@ -532,6 +541,8 @@ export class HandheldShell implements OnDestroy {
   private readonly threeCanvasRef = viewChild<ElementRef<HTMLCanvasElement>>('threeCanvas');
   private readonly screenHostRef = viewChild<ElementRef<HTMLElement>>('screenHost');
   private readonly fullscreenStageRef = viewChild<ElementRef<HTMLElement>>('fullscreenStage');
+  private readonly fullscreenCrtCanvasRef =
+    viewChild<ElementRef<HTMLCanvasElement>>('fullscreenCrtCanvas');
 
   protected readonly modelLoaded = signal(false);
   protected readonly webglUnavailable = signal(false);
@@ -570,10 +581,13 @@ export class HandheldShell implements OnDestroy {
   private dpadObj: THREE.Object3D | null = null;
   private buttonNodes = new Map<SegaButtonName, { obj: THREE.Object3D; restZ: number }>();
 
-  // 2D offscreen screen texture
+  // 2D offscreen screen texture & CRT shader material
   private screen2dCanvas: HTMLCanvasElement | null = null;
   private screen2dCtx: CanvasRenderingContext2D | null = null;
   private screenTexture: THREE.CanvasTexture | null = null;
+  private screenShaderMat: THREE.ShaderMaterial | null = null;
+  private fullscreenCrtCanvasEl: HTMLCanvasElement | null = null;
+  private fullscreenCrtGl: FullscreenCrtGlRenderer | null = null;
 
   // Pointer / Orbit state
   private raycaster: THREE.Raycaster | null = null;
@@ -747,10 +761,19 @@ export class HandheldShell implements OnDestroy {
         this.dpadObj = obj;
       }
       if (obj.name === 'ScreenSurface' && obj instanceof THREE.Mesh) {
-        obj.material = new THREE.MeshBasicMaterial({
-          map: screenTex,
+        const shaderMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uMap: { value: screenTex },
+            uResolution: { value: new THREE.Vector2(SCREEN_W, SCREEN_H) },
+            uCrtEnabled: { value: this.crtEnabled() ? 1.0 : 0.0 },
+            uFlipY: { value: 0.0 },
+          },
+          vertexShader: CRT_VERTEX_SHADER,
+          fragmentShader: CRT_FRAGMENT_SHADER,
           toneMapped: false,
         });
+        obj.material = shaderMat;
+        this.screenShaderMat = shaderMat;
         this.screenMesh = obj;
         hitSet.add(obj);
       }
@@ -816,13 +839,35 @@ export class HandheldShell implements OnDestroy {
     const camera = this.camera;
     if (!renderer || !scene || !camera) return;
 
-    // Skip expensive 3D rendering while native/CSS fullscreen hides the 3D console
-    if (this.fullscreen()) return;
+    const state = this.buildRenderState();
 
-    // 1. Update live 2D screen texture
+    // Fullscreen mode: run standalone WebGL CRT shader overlay over live emulator canvas
+    if (this.fullscreen()) {
+      const fsCrtCanvas = this.fullscreenCrtCanvasRef()?.nativeElement ?? null;
+      if (fsCrtCanvas && this.crtEnabled() && this.showCanvas() && state.emulatorCanvas) {
+        if (this.fullscreenCrtCanvasEl !== fsCrtCanvas) {
+          this.fullscreenCrtGl?.dispose();
+          this.fullscreenCrtCanvasEl = fsCrtCanvas;
+          this.fullscreenCrtGl = new FullscreenCrtGlRenderer(fsCrtCanvas);
+        }
+        if (this.fullscreenCrtGl?.isReady()) {
+          const rect = fsCrtCanvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = Math.max(320, Math.round(rect.width * dpr));
+          const h = Math.max(240, Math.round(rect.height * dpr));
+          this.fullscreenCrtGl.render(state.emulatorCanvas, w, h);
+        }
+      }
+      return;
+    }
+
+    // 1. Update live 2D screen texture & CRT shader uniform
     if (this.screen2dCtx && this.screenTexture) {
-      renderConsoleScreen2D(this.screen2dCtx, this.buildRenderState());
+      renderConsoleScreen2D(this.screen2dCtx, state);
       this.screenTexture.needsUpdate = true;
+    }
+    if (this.screenShaderMat) {
+      this.screenShaderMat.uniforms['uCrtEnabled'].value = this.crtEnabled() ? 1.0 : 0.0;
     }
 
     // 2. Smoothly animate 3D console tilt
@@ -1070,6 +1115,8 @@ export class HandheldShell implements OnDestroy {
       cancelAnimationFrame(this.rafId);
     }
     this.resizeObserver?.disconnect();
+    this.fullscreenCrtGl?.dispose();
+    this.screenShaderMat?.dispose();
     this.screenTexture?.dispose();
     this.envTarget?.dispose();
     this.pmremGenerator?.dispose();

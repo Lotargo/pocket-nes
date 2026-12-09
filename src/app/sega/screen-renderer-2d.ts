@@ -59,15 +59,6 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawCrtScanlines(ctx: CanvasRenderingContext2D): void {
-  ctx.save();
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  for (let y = 2; y < SCREEN_H; y += 4) {
-    ctx.fillRect(0, y, SCREEN_W, 2);
-  }
-  ctx.restore();
-}
-
 function drawToast(ctx: CanvasRenderingContext2D, message: string): void {
   if (!message) return;
   ctx.save();
@@ -290,14 +281,10 @@ export function renderConsoleScreen2D(
         ctx.drawImage(state.emulatorCanvas, 0, 0, SCREEN_W, SCREEN_H);
         ctx.restore();
       }
-      if (state.crtEnabled) {
-        drawCrtScanlines(ctx);
-      }
       break;
     }
     case 'paused':
       drawPausedScreen(ctx, state);
-      if (state.crtEnabled) drawCrtScanlines(ctx);
       break;
     case 'loading':
       drawStatusScreen(
