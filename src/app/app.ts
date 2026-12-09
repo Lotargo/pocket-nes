@@ -32,6 +32,7 @@ import {
   sanitizeRomTitle,
 } from './sega/sega-catalog-utils';
 import { SegaEngine } from './sega/sega-engine';
+import { TouchSettings } from './sega/touch-settings';
 import { parseSegaRomHeader } from './sega/sega-rom-parser';
 import {
   deleteUserRom,
@@ -161,6 +162,8 @@ const FALLBACK_CATALOG: CatalogGameEntry[] = [
   },
 ];
 
+type PadSource = 'screen' | 'keyboard' | 'gamepad';
+
 @Component({
   selector: 'app-root',
   imports: [HandheldShell, CartridgeDock, MatIconModule],
@@ -184,6 +187,8 @@ export class App implements OnDestroy {
   private readonly desktopDockRef = viewChild<CartridgeDock>('desktopDock');
   private readonly mobileDockRef = viewChild<CartridgeDock>('mobileDock');
 
+  protected readonly touch = inject(TouchSettings);
+  private readonly holds = new Map<SegaButtonName, Set<PadSource>>();
   private engine = new SegaEngine();
   private fullscreenStageEl: HTMLElement | null = null;
   private nativeFullscreenActive = false;
@@ -263,6 +268,7 @@ export class App implements OnDestroy {
   protected toggleSidebar(event?: MouseEvent): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
     this.listeningButton.set(null);
+    if (this.touch.enabled && !this.sidebarOpen()) this.pauseGame();
     this.sidebarOpen.update((open) => !open);
   }
 
@@ -335,7 +341,7 @@ export class App implements OnDestroy {
     this.activeCartridgeId.set(cart.id);
     this.setConsoleMode('loading');
 
-    if (this.isBrowser && window.innerWidth < 768) {
+    if (this.isBrowser && (this.touch.enabled || window.innerWidth < 768)) {
       this.sidebarOpen.set(false);
     }
 
@@ -459,7 +465,13 @@ export class App implements OnDestroy {
     this.showToast('ROM удалён из памяти');
   }
 
-  protected onPadDown(btn: SegaButtonName): void {
+  protected onPadDown(btn: SegaButtonName, source: PadSource = 'screen'): void {
+    const held = this.holds.get(btn);
+    if (held) {
+      held.add(source);
+      return;
+    }
+    this.holds.set(btn, new Set([source]));
     this.updatePressedSet(btn, true);
 
     const currentMode = this.mode();
@@ -490,7 +502,10 @@ export class App implements OnDestroy {
     }
   }
 
-  protected onPadUp(btn: SegaButtonName): void {
+  protected onPadUp(btn: SegaButtonName, source: PadSource = 'screen'): void {
+    const held = this.holds.get(btn);
+    if (!held?.delete(source) || held.size) return;
+    this.holds.delete(btn);
     this.updatePressedSet(btn, false);
     if (this.mode() === 'playing') {
       this.engine.buttonUp(btn);
@@ -713,7 +728,7 @@ export class App implements OnDestroy {
 
     event.preventDefault();
     if (event.repeat) return;
-    this.onPadDown(mapped);
+    this.onPadDown(mapped, 'keyboard');
   }
 
   protected onWindowKeyUp(event: KeyboardEvent): void {
@@ -721,7 +736,7 @@ export class App implements OnDestroy {
     const mapped = findSegaButtonForKeyCode(this.keyBindings(), event.code);
     if (!mapped) return;
     event.preventDefault();
-    this.onPadUp(mapped);
+    this.onPadUp(mapped, 'keyboard');
   }
 
   protected onGamepadConnected(event: GamepadEvent): void {
@@ -742,8 +757,8 @@ export class App implements OnDestroy {
     const current = this.connectedGamepad();
     if (current && current.index === event.gamepad.index) {
       this.connectedGamepad.set(null);
-      this.engine.releaseAllButtons();
-      this.clearAllPressedVisuals();
+      for (const btn of this.lastGamepadButtons) this.onPadUp(btn, 'gamepad');
+      this.lastGamepadButtons.clear();
       this.showToast('Геймпад отключён');
     }
   }
@@ -754,10 +769,9 @@ export class App implements OnDestroy {
   }
 
   protected onVisibilityChange(): void {
-    if (this.isBrowser && document.hidden) {
-      this.engine.releaseAllButtons();
-      this.clearAllPressedVisuals();
-    }
+    if (!this.isBrowser || !document.hidden) return;
+    if (this.touch.enabled && this.mode() === 'playing') this.pauseGame();
+    else this.onWindowBlur();
   }
 
   private startGamepadPolling(): void {
@@ -794,12 +808,12 @@ export class App implements OnDestroy {
 
       for (const btn of nextButtons) {
         if (!this.lastGamepadButtons.has(btn)) {
-          this.onPadDown(btn);
+          this.onPadDown(btn, 'gamepad');
         }
       }
       for (const btn of this.lastGamepadButtons) {
         if (!nextButtons.has(btn)) {
-          this.onPadUp(btn);
+          this.onPadUp(btn, 'gamepad');
         }
       }
 
@@ -834,6 +848,7 @@ export class App implements OnDestroy {
   }
 
   private clearAllPressedVisuals(): void {
+    this.holds.clear();
     if (this.pressedButtons().size > 0) {
       this.pressedButtons.set(new Set());
     }

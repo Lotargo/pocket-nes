@@ -2,3 +2,16 @@
   display: block;
   min-height: 100dvh;
 }
+
+.touch-device .desktop-dock { display: none; }
+.touch-device .mobile-dock { display: flex; }
+
+.touch-device .menu-trigger {
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+}
+
+.drawer {
+  width: min(calc(344px + env(safe-area-inset-left)), 90vw);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+}

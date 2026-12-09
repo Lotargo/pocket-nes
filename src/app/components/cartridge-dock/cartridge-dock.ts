@@ -3,12 +3,14 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { TouchSettings } from '../../sega/touch-settings';
 import {
   getGamepadButtonLabels,
   getGamepadKindBadge,
@@ -33,6 +35,34 @@ type SidebarTab = 'games' | 'controls';
   selector: 'app-cartridge-dock',
   imports: [MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    @media (pointer: coarse) {
+      [role=tab], [role=listitem] button { min-height: 40px; }
+      aside > div:first-child button { min-width: 40px; min-height: 40px; }
+    }
+
+    .touch-switch {
+      appearance: none;
+      flex: none;
+      width: 42px;
+      height: 25px;
+      border-radius: 20px;
+      padding: 3px;
+      background: #41414a;
+      cursor: pointer;
+    }
+    .touch-switch::before {
+      content: '';
+      display: block;
+      border-radius: 50%;
+      background: white;
+      width: 19px;
+      height: 19px;
+    }
+    .touch-switch:checked { background: #7c3aed; }
+    .touch-switch:checked::before { transform: translateX(17px); }
+    .touch-switch:disabled { opacity: .45; cursor: default; }
+  `,
   template: `
     <aside
       class="flex h-full flex-col bg-[#0A0A0A] text-zinc-100"
@@ -215,6 +245,35 @@ type SidebarTab = 'games' | 'controls';
         } @else {
           <!-- CONTROLS TAB: PS4 / Xbox Auto-Detection + Live Key Remapping -->
           <div class="space-y-5" data-testid="controls-panel">
+            @if (touch.enabled) {
+              <section class="rounded-xl border border-white/[0.08] bg-[#111111] px-3.5 py-3">
+                <h2 class="flex items-center gap-2 text-sm font-semibold text-white">
+                  <mat-icon class="!text-[18px] !h-[18px] !w-[18px] text-violet-300">touch_app</mat-icon>
+                  Сенсорное управление
+                </h2>
+                <label class="mt-2 flex min-h-12 cursor-pointer items-center justify-between gap-3">
+                  <span class="text-sm">
+                    Виброотклик
+                    @if (!touch.canVibrate) {
+                      <span class="block text-xs text-zinc-400">Недоступен в этом браузере</span>
+                    }
+                  </span>
+                  <input type="checkbox" role="switch" aria-label="Виброотклик"
+                    data-testid="touch-vibration" [checked]="touch.vibration()"
+                    [disabled]="!touch.canVibrate" (change)="touch.toggleVibration()"
+                    class="touch-switch" />
+                </label>
+                <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-t border-white/10">
+                  <span class="text-sm">Кнопки в полном экране</span>
+                  <input type="checkbox" role="switch" aria-label="Кнопки в полном экране"
+                    data-testid="touch-fullscreen-buttons" [checked]="touch.fullscreenButtons()"
+                    (change)="touch.toggleFullscreenButtons()" class="touch-switch" />
+                </label>
+                <p class="mt-1 text-xs leading-relaxed text-zinc-400">
+                  Веди палец по крестовине или кнопкам, не отрывая его. Можно нажимать несколько кнопок сразу.
+                </p>
+              </section>
+            }
             <!-- Gamepad Auto-Detection Card -->
             <section class="rounded-xl border border-white/[0.08] bg-[#111111] p-3.5">
               <div class="flex items-start justify-between gap-2.5">
@@ -352,6 +411,7 @@ type SidebarTab = 'games' | 'controls';
   `,
 })
 export class CartridgeDock {
+  protected readonly touch = inject(TouchSettings);
   readonly cartridges = input.required<readonly CartridgeItem[]>();
   readonly activeCartridgeId = input<string | null>(null);
   readonly uploadError = input<string>('');

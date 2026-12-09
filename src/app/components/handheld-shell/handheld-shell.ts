@@ -15,6 +15,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { TouchSettings } from '../../sega/touch-settings';
+import { TouchGamepad } from '../touch-gamepad/touch-gamepad';
 import type * as THREE from 'three';
 import {
   CRT_FRAGMENT_SHADER,
@@ -58,17 +60,20 @@ const DPAD_MESH_NAMES = new Set([
 
 @Component({
   selector: 'app-handheld-shell',
-  imports: [MatIconModule],
+  imports: [MatIconModule, TouchGamepad],
+  styleUrl: './handheld-shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="relative flex h-dvh w-full flex-col items-center justify-center select-none overflow-hidden"
       role="region"
-      aria-label="Интерактивная 3D-приставка Sega 16-bit"
+      [attr.aria-label]="touchPlay() ? 'Sega 16-bit' : 'Интерактивная 3D-приставка Sega 16-bit'"
     >
       <!-- 3D WebGL Console Viewport -->
       <div
         #viewportHost
+        [attr.inert]="expanded() ? '' : null"
+        [class.invisible]="expanded()"
         data-testid="console-3d-viewport"
         class="relative flex-1 w-full min-h-0 flex items-center justify-center touch-none"
         [class.cursor-pointer]="hoverInteractive()"
@@ -78,6 +83,8 @@ const DPAD_MESH_NAMES = new Set([
         (pointermove)="onStagePointerMove($event)"
         (pointerup)="onStagePointerUp($event)"
         (pointercancel)="onStagePointerUp($event)"
+        (lostpointercapture)="onStagePointerUp($event)"
+        (window:blur)="releaseStagePointer()"
         (dblclick)="resetOrbit()"
       >
         <canvas
@@ -112,10 +119,32 @@ const DPAD_MESH_NAMES = new Set([
         }
       </div>
 
+      @if (touch.enabled && !expanded() && mode() === 'menu') {
+        <div class="absolute top-[calc(50%+25vw)] hidden w-[min(90%,400px)] items-center gap-2 portrait:flex">
+          <button type="button" class="grid size-12 shrink-0 place-items-center rounded-2xl bg-zinc-900"
+            aria-label="Предыдущий картридж" (click)="browse('UP')">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <button type="button" class="flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-2xl bg-violet-600 px-3 text-sm font-semibold"
+            [attr.aria-label]="primaryLaunchLabel() + ' ' + cartridges()[selectedIndex()]?.title"
+            (click)="launchSelected.emit()">
+            <mat-icon class="shrink-0">play_arrow</mat-icon>
+            <span class="truncate">{{ cartridges()[selectedIndex()]?.title }}</span>
+          </button>
+          <button type="button" class="grid size-12 shrink-0 place-items-center rounded-2xl bg-zinc-900"
+            aria-label="Следующий картридж" (click)="browse('DOWN')">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+      }
+
       <!-- Discreet Bottom Quick-Action Pill Bar -->
       <div
         class="z-20 mb-4 sm:mb-6 flex items-center gap-1.5 rounded-2xl border border-white/[0.10] bg-[#0B0B0E]/90 px-2.5 py-1.5 text-zinc-300 shadow-2xl"
         role="toolbar"
+        [class.touch-quick-actions]="touch.enabled"
+        [attr.inert]="expanded() ? '' : null"
+        [class.invisible]="expanded()"
         aria-label="Быстрые действия приставки"
       >
         <button
@@ -186,20 +215,23 @@ const DPAD_MESH_NAMES = new Set([
         }
       </div>
 
-      <!-- Hidden Live Emulator Host (keeps canvas active) & Fullscreen Theater Stage -->
+      <!-- One stable emulator canvas for the 3D texture, touch layout and fullscreen. -->
       <div
         #fullscreenStage
         data-testid="fullscreen-stage"
+        [class.touch-catalog]="touch.enabled && fullscreen() && !touchPlay()"
+        [class.touch-stage]="touchPlay()"
+        [class.has-pad]="showTouchPad()"
         [class]="
-          fullscreen()
-            ? 'fixed inset-0 z-50 flex items-center justify-center bg-black'
+          expanded()
+            ? 'fixed inset-0 z-30 flex items-center justify-center bg-black'
             : 'pointer-events-none fixed left-0 top-0 -z-50 h-[224px] w-[320px] opacity-0 overflow-hidden'
         "
       >
         <div
           [class]="
-            fullscreen()
-              ? 'relative aspect-[4/3] w-[min(100vw,calc(100dvh*4/3))] h-[min(100dvh,calc(100vw*3/4))] overflow-hidden bg-black'
+            expanded()
+              ? 'picture relative aspect-[4/3] w-[min(100vw,calc(100dvh*4/3))] h-[min(100dvh,calc(100vw*3/4))] overflow-hidden bg-black'
               : 'relative h-full w-full'
           "
         >
@@ -208,10 +240,11 @@ const DPAD_MESH_NAMES = new Set([
             #screenHost
             data-testid="sega-screen-host"
             class="absolute inset-0 h-full w-full"
-            [class.opacity-0]="fullscreen() && !showCanvas()"
+            [class.touch-source]="touch.enabled"
+            [class.opacity-0]="expanded() && !showCanvas()"
           ></div>
 
-          @if (fullscreen()) {
+          @if (expanded()) {
             @if (crtEnabled() && showCanvas()) {
               <canvas
                 #fullscreenCrtCanvas
@@ -439,9 +472,55 @@ const DPAD_MESH_NAMES = new Set([
           }
         </div>
 
-        @if (fullscreen()) {
+        @if (touchPlay()) {
+          <div class="touch-panel">
+            <div class="touch-tools" role="toolbar" aria-label="Игра" data-testid="touch-toolbar">
+              <div>
+                @if (fullscreen()) {
+                  <button type="button" data-testid="touch-toggle-pad"
+                    [attr.aria-label]="showTouchPad() ? 'Скрыть кнопки' : 'Показать кнопки'"
+                    [attr.aria-pressed]="showTouchPad()" (click)="toggleTouchPad()">
+                    <mat-icon>sports_esports</mat-icon>
+                  </button>
+                } @else {
+                  <button type="button" data-testid="sidebar-toggle-btn"
+                    aria-label="Открыть меню приставки" (click)="showSidebar.emit()">
+                    <mat-icon>menu</mat-icon>
+                  </button>
+                }
+                <button type="button" [attr.aria-label]="mode() === 'paused' ? 'Продолжить игру' : 'Пауза'"
+                  (click)="onQuickActionClick($event, 'pause')">
+                  <mat-icon>{{ mode() === 'paused' ? 'play_arrow' : 'pause' }}</mat-icon>
+                </button>
+              </div>
+              <span class="game-title">{{ activeCartridge()?.title }}</span>
+              <div>
+                <button type="button" aria-label="CRT-фильтр" [attr.aria-pressed]="crtEnabled()"
+                  (click)="onQuickActionClick($event, 'crt')">
+                  <mat-icon>tv</mat-icon>
+                </button>
+                <button type="button" [attr.aria-label]="muted() ? 'Включить звук' : 'Выключить звук'"
+                  (click)="onQuickActionClick($event, 'mute')">
+                  <mat-icon>{{ muted() ? 'volume_off' : 'volume_up' }}</mat-icon>
+                </button>
+                <button type="button"
+                  [attr.data-testid]="fullscreen() ? 'fullscreen-exit-btn' : 'touch-fullscreen-btn'"
+                  [attr.aria-label]="fullscreen() ? 'Выйти из полноэкранного режима' : 'Полный экран'"
+                  (click)="onQuickActionClick($event, 'fullscreen')">
+                  <mat-icon>{{ fullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+                </button>
+              </div>
+            </div>
+            @if (showTouchPad() && mode() === 'playing') {
+              <app-touch-gamepad [pressed]="pressedButtons()"
+                (padDown)="padDown.emit($event)" (padUp)="padUp.emit($event)" />
+            }
+          </div>
+        }
+
+        @if (fullscreen() && !touchPlay()) {
           <div
-            class="fixed top-3 right-3 z-40 flex items-center gap-1 rounded-xl border border-white/15 bg-black/75 p-1 text-zinc-200 shadow-lg opacity-45 transition-opacity hover:opacity-100 focus-within:opacity-100"
+            class="overlay-tools fixed top-3 right-3 z-40 flex items-center gap-1 rounded-xl border border-white/15 bg-black/75 p-1 text-zinc-200 shadow-lg opacity-45 transition-opacity hover:opacity-100 focus-within:opacity-100"
             data-testid="fullscreen-hud"
           >
             @if (mode() === 'playing' || mode() === 'paused') {
@@ -525,6 +604,7 @@ export class HandheldShell implements OnDestroy {
   readonly padDown = output<SegaButtonName>();
   readonly padUp = output<SegaButtonName>();
   readonly homePressed = output<void>();
+  readonly showSidebar = output<void>();
   readonly toggleMute = output<void>();
   readonly toggleCrt = output<void>();
   readonly toggleFullscreen = output<void>();
@@ -553,6 +633,13 @@ export class HandheldShell implements OnDestroy {
   protected readonly showCanvas = computed(
     () => this.mode() === 'playing' || this.mode() === 'paused'
   );
+  protected readonly touch = inject(TouchSettings);
+  private readonly touchPad = viewChild(TouchGamepad);
+  protected readonly touchPlay = computed(() => this.touch.enabled && this.showCanvas());
+  protected readonly expanded = computed(() => this.fullscreen() || this.touchPlay());
+  protected readonly showTouchPad = computed(
+    () => this.touchPlay() && (!this.fullscreen() || this.touch.fullscreenButtons())
+  );
   protected readonly readyCount = computed(
     () => this.cartridges().filter((c) => c.ready).length
   );
@@ -567,6 +654,7 @@ export class HandheldShell implements OnDestroy {
   private threeInitialized = false;
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private pictureObserver: ResizeObserver | null = null;
 
   // Three.js scene objects (loaded lazily in browser)
   private threeMod: typeof import('three') | null = null;
@@ -608,6 +696,15 @@ export class HandheldShell implements OnDestroy {
       const el = this.screenHostRef()?.nativeElement;
       if (el && el.isConnected && el !== this.lastEmittedHost) {
         this.lastEmittedHost = el;
+        // Some WebKit compositors go black if a running WebGL buffer is resized.
+        // On touch devices resize the presentation only, keeping the source at 4:3.
+        if (this.touch.enabled && el.parentElement) {
+          this.pictureObserver?.disconnect();
+          this.pictureObserver = new ResizeObserver(([entry]) => {
+            el.style.transform = 'scale(' + entry.contentRect.width / 320 + ')';
+          });
+          this.pictureObserver.observe(el.parentElement);
+        }
         this.screenHostReady.emit(el);
       }
       const stageEl = this.fullscreenStageRef()?.nativeElement;
@@ -886,8 +983,8 @@ export class HandheldShell implements OnDestroy {
 
     const state = this.buildRenderState();
 
-    // Fullscreen mode: run standalone WebGL CRT shader overlay over live emulator canvas
-    if (this.fullscreen()) {
+    // Both expanded layouts can draw the CRT shader directly over the emulator.
+    if (this.expanded()) {
       const fsCrtCanvas = this.fullscreenCrtCanvasRef()?.nativeElement ?? null;
       if (fsCrtCanvas && this.crtEnabled() && this.showCanvas() && state.emulatorCanvas) {
         if (this.fullscreenCrtCanvasEl !== fsCrtCanvas) {
@@ -896,6 +993,10 @@ export class HandheldShell implements OnDestroy {
           this.fullscreenCrtGl = new FullscreenCrtGlRenderer(fsCrtCanvas);
         }
         if (this.fullscreenCrtGl?.isReady()) {
+          if (this.touchPlay()) {
+            this.fullscreenCrtGl.render(state.emulatorCanvas, 960, 720);
+            return;
+          }
           const rect = fsCrtCanvas.getBoundingClientRect();
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const w = Math.max(320, Math.round(rect.width * dpr));
@@ -970,7 +1071,7 @@ export class HandheldShell implements OnDestroy {
   }
 
   protected onStagePointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.fullscreen()) return;
+    if (event.button !== 0 || this.expanded() || this.activePointerId !== null) return;
 
     const target = event.currentTarget as HTMLElement | null;
     if (target && typeof target.setPointerCapture === 'function') {
@@ -1032,7 +1133,7 @@ export class HandheldShell implements OnDestroy {
   }
 
   protected onStagePointerMove(event: PointerEvent): void {
-    if (this.fullscreen()) return;
+    if (this.expanded()) return;
 
     if (this.activePointerId === event.pointerId) {
       if (this.activePointerMode === 'orbit') {
@@ -1092,8 +1193,10 @@ export class HandheldShell implements OnDestroy {
   }
 
   protected onStagePointerUp(event: PointerEvent): void {
-    if (this.activePointerId !== event.pointerId) return;
+    if (this.activePointerId === event.pointerId) this.releaseStagePointer();
+  }
 
+  protected releaseStagePointer(): void {
     if (this.activePointerButton) {
       this.padUp.emit(this.activePointerButton);
     }
@@ -1138,6 +1241,16 @@ export class HandheldShell implements OnDestroy {
     this.isTilted.set(false);
   }
 
+  protected browse(direction: 'UP' | 'DOWN'): void {
+    this.padDown.emit(direction);
+    this.padUp.emit(direction);
+  }
+
+  protected toggleTouchPad(): void {
+    this.touchPad()?.releaseAll();
+    this.touch.toggleFullscreenButtons();
+  }
+
   protected onQuickActionClick(
     event: MouseEvent,
     action: 'crt' | 'mute' | 'fullscreen' | 'pause' | 'home'
@@ -1145,8 +1258,10 @@ export class HandheldShell implements OnDestroy {
     (event.currentTarget as HTMLElement | null)?.blur();
     if (action === 'crt') this.toggleCrt.emit();
     else if (action === 'mute') this.toggleMute.emit();
-    else if (action === 'fullscreen') this.toggleFullscreen.emit();
-    else if (action === 'pause') {
+    else if (action === 'fullscreen') {
+      this.touchPad()?.releaseAll();
+      this.toggleFullscreen.emit();
+    } else if (action === 'pause') {
       if (this.mode() === 'paused') this.resumeGame.emit();
       else this.homePressed.emit();
     } else {
@@ -1160,6 +1275,7 @@ export class HandheldShell implements OnDestroy {
       cancelAnimationFrame(this.rafId);
     }
     this.resizeObserver?.disconnect();
+    this.pictureObserver?.disconnect();
     this.fullscreenCrtGl?.dispose();
     this.absGrainTexture?.dispose();
     this.screenShaderMat?.dispose();

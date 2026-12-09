@@ -1,0 +1,29 @@
+<div class="grip left">
+  <div class="dpad" data-zone="dpad" role="group" aria-label="Крестовина">
+    @for (key of directions; track key) {
+      <button
+        type="button"
+        [attr.data-key]="key"
+        [attr.aria-label]="labels[key]"
+        [attr.aria-pressed]="pressed().has(key)"
+      ></button>
+    }
+  </div>
+  <button type="button" class="aux" data-zone="mode" data-key="MODE"
+    [attr.aria-pressed]="pressed().has('MODE')">MODE</button>
+</div>
+
+<div class="grip right">
+  <div class="actions" data-zone="actions" role="group" aria-label="Кнопки действий">
+    @for (key of actions; track key) {
+      <button
+        type="button"
+        [attr.data-key]="key"
+        [attr.aria-label]="labels[key]"
+        [attr.aria-pressed]="pressed().has(key)"
+      >{{ key }}</button>
+    }
+  </div>
+  <button type="button" class="aux" data-zone="start" data-key="START"
+    [attr.aria-pressed]="pressed().has('START')">START</button>
+</div>
