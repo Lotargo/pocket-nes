@@ -586,6 +586,7 @@ export class HandheldShell implements OnDestroy {
   private screen2dCtx: CanvasRenderingContext2D | null = null;
   private screenTexture: THREE.CanvasTexture | null = null;
   private screenShaderMat: THREE.ShaderMaterial | null = null;
+  private absGrainTexture: THREE.CanvasTexture | null = null;
   private fullscreenCrtCanvasEl: HTMLCanvasElement | null = null;
   private fullscreenCrtGl: FullscreenCrtGlRenderer | null = null;
 
@@ -751,6 +752,7 @@ export class HandheldShell implements OnDestroy {
       Btn_MODE: 'MODE',
     };
 
+    const grainTex = this.createAbsGrainTexture(THREE);
     const hitSet = new Set<THREE.Object3D>();
     model.traverse((obj) => {
       if (obj.name in buttonRootNames) {
@@ -759,6 +761,16 @@ export class HandheldShell implements OnDestroy {
       }
       if (obj.name === 'Dpad_Cross') {
         this.dpadObj = obj;
+      }
+      if (obj instanceof THREE.Mesh && obj.name === 'Console_Body' && grainTex) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial && m.name === 'Mat_Shell_Grey') {
+            m.bumpMap = grainTex;
+            m.bumpScale = 0.0007;
+            m.needsUpdate = true;
+          }
+        }
       }
       if (obj.name === 'ScreenSurface' && obj instanceof THREE.Mesh) {
         const shaderMat = new THREE.ShaderMaterial({
@@ -789,6 +801,33 @@ export class HandheldShell implements OnDestroy {
     });
 
     this.interactiveMeshes = Array.from(hitSet);
+  }
+
+  private createAbsGrainTexture(THREE: typeof import('three')): THREE.CanvasTexture | null {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+    let seed = 1337;
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const v = 112 + ((seed >>> 24) & 31);
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(14, 14);
+    this.absGrainTexture = tex;
+    return tex;
   }
 
   private resizeViewport(): void {
@@ -1116,6 +1155,7 @@ export class HandheldShell implements OnDestroy {
     }
     this.resizeObserver?.disconnect();
     this.fullscreenCrtGl?.dispose();
+    this.absGrainTexture?.dispose();
     this.screenShaderMat?.dispose();
     this.screenTexture?.dispose();
     this.envTarget?.dispose();
