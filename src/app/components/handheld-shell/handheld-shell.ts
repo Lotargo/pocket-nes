@@ -881,7 +881,7 @@ export class HandheldShell implements OnDestroy {
     // 3. Animate physical 3D button travel + D-Pad tilt from live pressedButtons()
     const pressed = this.pressedButtons();
     for (const [btn, entry] of this.buttonNodes) {
-      const targetZ = pressed.has(btn) ? entry.restZ - 0.013 : entry.restZ;
+      const targetZ = pressed.has(btn) ? entry.restZ - 0.010 : entry.restZ;
       entry.obj.position.z += (targetZ - entry.obj.position.z) * 0.38;
     }
 
